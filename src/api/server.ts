@@ -198,8 +198,8 @@ export function createServer(deps: ServerDeps) {
     const options: { minBaselinePoints?: number; zScoreThreshold?: number } = {};
     if (req.query.minBaselinePoints !== undefined) {
       const parsed = Number(req.query.minBaselinePoints);
-      if (!Number.isFinite(parsed) || parsed < 0) {
-        res.status(400).json({ error: "minBaselinePoints must be a non-negative number" });
+      if (!Number.isFinite(parsed) || parsed < 1) {
+        res.status(400).json({ error: "minBaselinePoints must be at least 1" });
         return;
       }
       options.minBaselinePoints = parsed;

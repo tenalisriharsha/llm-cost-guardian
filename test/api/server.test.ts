@@ -305,6 +305,30 @@ describe("GET /anomalies", () => {
     expect(bad.status).toBe(400);
   });
 
+  it("rejects minBaselinePoints=0 instead of silently returning null stats", async () => {
+    await fetch(`${baseUrl}/events`, {
+      method: "POST",
+      headers: { ...authed(PLATFORM_KEY), "content-type": "application/json" },
+      body: JSON.stringify([
+        {
+          timestamp: "2026-10-10T09:00:00.000Z",
+          provider: "anthropic",
+          model: "claude-opus-5-5",
+          inputTokens: 4200,
+          outputTokens: 1800,
+        },
+      ]),
+    });
+
+    const res = await fetch(`${baseUrl}/anomalies?minBaselinePoints=0`, {
+      headers: authed(PLATFORM_KEY),
+    });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toBeTypeOf("string");
+    expect(body).not.toHaveProperty("anomalies");
+  });
+
   it("requires authentication", async () => {
     const res = await fetch(`${baseUrl}/anomalies`);
     expect(res.status).toBe(401);
