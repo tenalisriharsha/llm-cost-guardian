@@ -69,6 +69,22 @@ function parseAttributionDimension(by: string): AttributionDimension | null {
   return by as AttributionDimension;
 }
 
+function isValidBudgetConfig(value: unknown): value is BudgetConfig {
+  if (typeof value !== "object" || value === null) return false;
+  const { team, period, softLimitUsd, hardLimitUsd } = value as Record<string, unknown>;
+  return (
+    typeof team === "string" &&
+    team.length > 0 &&
+    (period === "daily" || period === "monthly") &&
+    typeof softLimitUsd === "number" &&
+    Number.isFinite(softLimitUsd) &&
+    typeof hardLimitUsd === "number" &&
+    Number.isFinite(hardLimitUsd) &&
+    softLimitUsd >= 0 &&
+    hardLimitUsd >= softLimitUsd
+  );
+}
+
 function parseBudgetConfig(path: string): BudgetConfig[] | null {
   let contents: string;
   try {
@@ -80,13 +96,22 @@ function parseBudgetConfig(path: string): BudgetConfig[] | null {
     process.exitCode = 1;
     return null;
   }
+  let parsed: unknown;
   try {
-    return JSON.parse(contents) as BudgetConfig[];
+    parsed = JSON.parse(contents);
   } catch (err) {
     console.error(`invalid --config "${path}": ${err instanceof Error ? err.message : String(err)}`);
     process.exitCode = 1;
     return null;
   }
+  if (!Array.isArray(parsed) || !parsed.every(isValidBudgetConfig)) {
+    console.error(
+      `invalid --config "${path}": expected an array of budgets with team (string), period ("daily" or "monthly"), softLimitUsd and hardLimitUsd (numbers with hardLimitUsd >= softLimitUsd >= 0)`,
+    );
+    process.exitCode = 1;
+    return null;
+  }
+  return parsed;
 }
 
 function parseNow(now?: string): Date | null {
