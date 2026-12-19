@@ -336,6 +336,96 @@ describe("cli budget check / alert check with a missing or malformed --config", 
     expect(result.stderr).toBe("");
     expect(result.stdout).toMatch(/Budget check as of 2026-10-09T23:00:00\.000Z/);
   });
+
+  it("budget check rejects a --config file whose JSON is an object instead of an array, instead of crashing with configs.map is not a function", () => {
+    const badConfig = join(dir, "bad-shape.json");
+    writeFileSync(
+      badConfig,
+      JSON.stringify({ team: "platform", period: "daily", softLimitUsd: 1, hardLimitUsd: 2 }),
+    );
+
+    const result = runCli([
+      "budget",
+      "check",
+      "--store",
+      storeFile,
+      "--config",
+      badConfig,
+      "--now",
+      "2026-10-09T23:00:00Z",
+    ]);
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).not.toMatch(/TypeError/);
+    expect(result.stderr).not.toMatch(/configs\.map/);
+    expect(`${result.stdout}${result.stderr}`).toMatch(/invalid.*--config/i);
+  });
+
+  it("alert check rejects a --config file whose JSON is an object instead of an array, instead of crashing with configs.map is not a function", () => {
+    const badConfig = join(dir, "bad-shape.json");
+    writeFileSync(
+      badConfig,
+      JSON.stringify({ team: "platform", period: "daily", softLimitUsd: 1, hardLimitUsd: 2 }),
+    );
+
+    const result = runCli([
+      "alert",
+      "check",
+      "--store",
+      storeFile,
+      "--config",
+      badConfig,
+      "--now",
+      "2026-10-09T23:00:00Z",
+    ]);
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).not.toMatch(/TypeError/);
+    expect(result.stderr).not.toMatch(/configs\.map/);
+    expect(`${result.stdout}${result.stderr}`).toMatch(/invalid.*--config/i);
+  });
+
+  it("budget check rejects a --config array entry missing softLimitUsd/hardLimitUsd, instead of crashing on toFixed of undefined", () => {
+    const badConfig = join(dir, "bad-fields.json");
+    writeFileSync(badConfig, JSON.stringify([{ team: "platform", period: "daily" }]));
+
+    const result = runCli([
+      "budget",
+      "check",
+      "--store",
+      storeFile,
+      "--config",
+      badConfig,
+      "--now",
+      "2026-10-09T23:00:00Z",
+    ]);
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).not.toMatch(/TypeError/);
+    expect(result.stderr).not.toMatch(/toFixed/);
+    expect(`${result.stdout}${result.stderr}`).toMatch(/invalid.*--config/i);
+  });
+
+  it("alert check rejects a --config array entry missing softLimitUsd/hardLimitUsd, instead of crashing on toFixed of undefined", () => {
+    const badConfig = join(dir, "bad-fields.json");
+    writeFileSync(badConfig, JSON.stringify([{ team: "platform", period: "daily" }]));
+
+    const result = runCli([
+      "alert",
+      "check",
+      "--store",
+      storeFile,
+      "--config",
+      badConfig,
+      "--now",
+      "2026-10-09T23:00:00Z",
+    ]);
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).not.toMatch(/TypeError/);
+    expect(result.stderr).not.toMatch(/toFixed/);
+    expect(`${result.stdout}${result.stderr}`).toMatch(/invalid.*--config/i);
+  });
 });
 
 describe("cli report with an invalid --by dimension", () => {
