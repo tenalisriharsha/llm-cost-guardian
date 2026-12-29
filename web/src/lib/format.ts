@@ -30,5 +30,5 @@ export function alertToStatusRole(alert: "soft" | "hard" | null): StatusRole {
 /** Short "Oct 5" label for a day/period-start bucket, used on chart axes where full ISO timestamps would collide. */
 export function shortDateLabel(iso: string): string {
   const date = new Date(iso);
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
