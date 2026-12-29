@@ -56,4 +56,16 @@ describe("shortDateLabel", () => {
   it("renders a short month/day label", () => {
     expect(shortDateLabel("2026-10-05T12:00:00.000Z")).toBe("Oct 5");
   });
+
+  it("keeps the bucket's UTC date in a time zone west of UTC", () => {
+    const originalTz = process.env.TZ;
+    process.env.TZ = "America/Chicago";
+    try {
+      // Daily bucket start is always midnight UTC; the label must stay on that UTC day
+      // even though midnight UTC is still the previous evening in America/Chicago.
+      expect(shortDateLabel("2026-12-29T00:00:00.000Z")).toBe("Dec 29");
+    } finally {
+      process.env.TZ = originalTz;
+    }
+  });
 });
