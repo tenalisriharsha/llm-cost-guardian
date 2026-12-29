@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError, getAnomalies, type Connection } from "../lib/api.js";
 import { formatUsd, shortDateLabel } from "../lib/format.js";
 import { linearScale, pointScale } from "../lib/scale.js";
@@ -6,7 +6,7 @@ import type { AnomalyResult } from "../lib/types.js";
 
 const WIDTH = 760;
 const HEIGHT = 220;
-const PAD = { top: 20, right: 20, bottom: 32, left: 56 };
+const PAD = { top: 20, right: 40, bottom: 32, left: 56 };
 
 export function AnomalyTimeline({ conn, refreshToken }: { conn: Connection; refreshToken: number }) {
   const [results, setResults] = useState<AnomalyResult[] | null>(null);
@@ -50,8 +50,23 @@ export function AnomalyTimeline({ conn, refreshToken }: { conn: Connection; refr
 }
 
 function Chart({ results }: { results: AnomalyResult[] }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(WIDTH);
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const update = () => {
+      if (el.clientWidth) setWidth(el.clientWidth);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const maxSpend = Math.max(...results.map((r) => Math.max(r.spendUsd, r.baselineMeanUsd + 2 * r.baselineStdDevUsd)), 0.01);
-  const x = pointScale(results.length, [PAD.left, WIDTH - PAD.right]);
+  const x = pointScale(results.length, [PAD.left, width - PAD.right]);
   const y = linearScale([0, maxSpend], [HEIGHT - PAD.bottom, PAD.top]);
 
   const linePoints = results.map((r, i) => `${x(i)},${y(r.spendUsd)}`).join(" ");
@@ -59,11 +74,11 @@ function Chart({ results }: { results: AnomalyResult[] }) {
   const labelEvery = Math.max(1, Math.ceil(results.length / 8));
 
   return (
-    <>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} width="100%" height={HEIGHT} role="img" aria-label="Daily spend with anomalous days highlighted">
+    <div ref={containerRef}>
+      <svg viewBox={`0 0 ${width} ${HEIGHT}`} width="100%" height={HEIGHT} role="img" aria-label="Daily spend with anomalous days highlighted">
         {gridLines.map((v) => (
           <g key={v}>
-            <line x1={PAD.left} x2={WIDTH - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--grid)" strokeWidth={1} />
+            <line x1={PAD.left} x2={width - PAD.right} y1={y(v)} y2={y(v)} stroke="var(--grid)" strokeWidth={1} />
             <text x={PAD.left - 8} y={y(v)} textAnchor="end" dominantBaseline="middle" fontSize={10.5} fill="var(--text-muted)">
               {formatUsd(v)}
             </text>
@@ -98,7 +113,7 @@ function Chart({ results }: { results: AnomalyResult[] }) {
       <div className="anomaly-legend">
         <span className="marker" aria-hidden="true" /> flagged day (z-score over threshold)
       </div>
-    </>
+    </div>
   );
 }
 
