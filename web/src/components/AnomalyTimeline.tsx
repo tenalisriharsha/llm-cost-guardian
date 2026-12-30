@@ -7,6 +7,42 @@ import type { AnomalyResult } from "../lib/types.js";
 const WIDTH = 760;
 const HEIGHT = 220;
 const PAD = { top: 20, right: 40, bottom: 32, left: 56 };
+const ANOMALY_LABEL_FONT = '700 10.5px system-ui, -apple-system, "Segoe UI", sans-serif';
+const ANOMALY_LABEL_GAP = 4;
+
+/** Measures the on-screen width of the ANOMALY marker text so overlapping labels can be spread apart. */
+function measureAnomalyLabelWidth(): number {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return 50;
+  ctx.font = ANOMALY_LABEL_FONT;
+  return ctx.measureText("ANOMALY").width;
+}
+
+/**
+ * Spreads out horizontally-centered label positions that would otherwise overlap, while
+ * keeping every label inside [minCenter, maxCenter]. `ideal` must already be sorted ascending.
+ */
+function resolveLabelCenters(ideal: number[], step: number, minCenter: number, maxCenter: number): number[] {
+  const centers = [...ideal];
+  for (let i = 1; i < centers.length; i++) {
+    centers[i] = Math.max(centers[i], centers[i - 1] + step);
+  }
+  const last = centers.length - 1;
+  if (last >= 0 && centers[last] > maxCenter) {
+    centers[last] = maxCenter;
+    for (let i = last - 1; i >= 0; i--) {
+      centers[i] = Math.min(centers[i], centers[i + 1] - step);
+    }
+  }
+  if (centers.length > 0 && centers[0] < minCenter) {
+    centers[0] = minCenter;
+    for (let i = 1; i < centers.length; i++) {
+      centers[i] = Math.max(centers[i], centers[i - 1] + step);
+    }
+  }
+  return centers;
+}
 
 export function AnomalyTimeline({ conn, refreshToken }: { conn: Connection; refreshToken: number }) {
   const [results, setResults] = useState<AnomalyResult[] | null>(null);
@@ -73,6 +109,19 @@ function Chart({ results }: { results: AnomalyResult[] }) {
   const gridLines = [0, 0.25, 0.5, 0.75, 1].map((t) => maxSpend * t);
   const labelEvery = Math.max(1, Math.ceil(results.length / 8));
 
+  const anomalousIndices = results.reduce<number[]>((acc, r, i) => {
+    if (r.isAnomalous) acc.push(i);
+    return acc;
+  }, []);
+  const anomalyLabelWidth = measureAnomalyLabelWidth();
+  const resolvedLabelCenters = resolveLabelCenters(
+    anomalousIndices.map((i) => x(i)),
+    anomalyLabelWidth + ANOMALY_LABEL_GAP,
+    anomalyLabelWidth / 2 + 2,
+    width - anomalyLabelWidth / 2 - 2,
+  );
+  const labelCenterByIndex = new Map(anomalousIndices.map((i, k) => [i, resolvedLabelCenters[k]]));
+
   return (
     <div ref={containerRef}>
       <svg viewBox={`0 0 ${width} ${HEIGHT}`} width="100%" height={HEIGHT} role="img" aria-label="Daily spend with anomalous days highlighted">
@@ -98,7 +147,14 @@ function Chart({ results }: { results: AnomalyResult[] }) {
               strokeWidth={2}
             />
             {r.isAnomalous && (
-              <text x={x(i)} y={y(r.spendUsd) - 12} textAnchor="middle" fontSize={10.5} fontWeight={700} fill="var(--status-critical)">
+              <text
+                x={labelCenterByIndex.get(i) ?? x(i)}
+                y={y(r.spendUsd) - 12}
+                textAnchor="middle"
+                fontSize={10.5}
+                fontWeight={700}
+                fill="var(--status-critical)"
+              >
                 ANOMALY
               </text>
             )}
